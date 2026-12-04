@@ -3,9 +3,10 @@ import { asc, eq } from 'drizzle-orm';
 import {
   ensureLearner,
   getLlm,
+  getEvaluator,
   getDb,
   loadSkillStates,
-  applySignal,
+  recordLearningEvidence,
   getGenerationParams,
   getLastTurnDrift,
   insertLedgerRows,
@@ -37,7 +38,7 @@ export async function GET(req: Request) {
   const prevTurns = await db.select().from(turns).where(eq(turns.sessionId, sessionId)).orderBy(asc(turns.idx));
   const messages: ChatMessage[] = [];
   for (const t of prevTurns) {
-    if (t.userText) messages.push({ role: 'user', content: t.userText });
+    if (t.userText) messages.push({ role: 'user', content: wrapUserContent(t.userText) });
     if (t.assistantText) messages.push({ role: 'assistant', content: t.assistantText });
   }
   return NextResponse.json({
@@ -110,7 +111,7 @@ export async function POST(req: Request) {
     .orderBy(asc(turns.idx));
   const history: ChatMessage[] = [];
   for (const t of prevTurns.slice(-10)) {
-    if (t.userText) history.push({ role: 'user', content: t.userText });
+    if (t.userText) history.push({ role: 'user', content: wrapUserContent(t.userText) });
     if (t.assistantText) history.push({ role: 'assistant', content: t.assistantText });
   }
   const cefr = bandOf(vector.speaking);
@@ -157,6 +158,7 @@ export async function POST(req: Request) {
           scenario,
           vector,
           llm,
+          evaluator: getEvaluator() ?? undefined,
           maxTokens: judgeGen.maxTokens,
         });
         const idx = prevTurns.length;
@@ -176,8 +178,10 @@ export async function POST(req: Request) {
             if (judge) {
               await insertLedgerRows(learner.id, session.id, judge);
               const sig = signalsFromJudge(judge);
-              if (typeof sig.speaking === 'number') await applySignal(learner.id, 'speaking', sig.speaking);
-              if (typeof sig.vocabulary === 'number') await applySignal(learner.id, 'vocabulary', sig.vocabulary);
+              if (typeof sig.speaking === 'number')
+                await recordLearningEvidence(learner.id, { skill: 'speaking', score: sig.speaking, source: 'coach_judge' });
+              if (typeof sig.vocabulary === 'number')
+                await recordLearningEvidence(learner.id, { skill: 'vocabulary', score: sig.vocabulary, source: 'coach_judge' });
             }
             await auditTurn({ turnId, reply: full, scenario, llm });
             await checkRecalibration(learner.id);

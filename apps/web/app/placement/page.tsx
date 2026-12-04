@@ -13,6 +13,9 @@ interface Item {
 interface Bands {
   [skill: string]: string;
 }
+interface Basis {
+  [skill: string]: 'measured' | 'provisional';
+}
 
 const SKILL_ZH: Record<string, string> = {
   reading: '阅读', listening: '听力', speaking: '口语', vocabulary: '词汇', grammar: '语法',
@@ -25,6 +28,7 @@ export default function PlacementPage() {
   const [progress, setProgress] = useState(0);
   const [feedback, setFeedback] = useState<boolean | null>(null);
   const [finished, setFinished] = useState<Bands | null>(null);
+  const [basis, setBasis] = useState<Basis | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function start() {
@@ -52,14 +56,21 @@ export default function PlacementPage() {
       body: JSON.stringify({ action: 'answer', runId, chosen }),
     });
     const data = await res.json();
-    setBusy(false);
-    setFeedback(data.finished ? null : data.correct);
     if (data.finished) {
+      setBusy(false);
+      setFeedback(null);
       setFinished(data.bands);
+      setBasis(data.basis ?? null);
       setItem(null);
     } else {
-      setItem(data.item);
-      setProgress(data.progress);
+      // 本题先保留 800ms 展示正误反馈，再切下一题（反馈不串题）
+      setFeedback(data.correct);
+      setTimeout(() => {
+        setItem(data.item);
+        setProgress(data.progress);
+        setFeedback(null);
+        setBusy(false);
+      }, 800);
     }
   }
 
@@ -161,10 +172,16 @@ export default function PlacementPage() {
               <div key={skill} className="flex flex-col gap-gutter-xs rounded-md border border-outline-variant bg-surface p-gutter-md text-center">
                 <div className="font-label text-label-md text-muted-foreground">{SKILL_ZH[skill] ?? skill}</div>
                 <div className="font-display text-headline-md text-primary tabular-nums">{cefr}</div>
+                <span className="font-label text-label-sm text-muted-foreground">
+                  {basis?.[skill] === 'provisional' ? '◌ 初估' : '● 实测'}
+                </span>
                 <ProgressDots value={0.5} />
               </div>
             ))}
           </div>
+          <p className="text-body-sm text-muted-foreground">
+            听力/口语为锚定初估，会在对话与阅读中自动校准。文字定级范围为 A1–B2，C1/C2 需随使用校准。
+          </p>
           <div className="flex flex-wrap gap-gutter-sm">
             <Link href="/article"><Button>去读文章 <span className="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span></Button></Link>
             <Link href="/coach"><Button variant="secondary">去对话</Button></Link>

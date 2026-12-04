@@ -5,8 +5,9 @@
  * abort 以 done（blocked:false）收尾，不算错误。
  * 每步耗时都进 metrics（管道可观测验收）。
  */
-import type { ASRProvider, ChatMessage, LLMProvider, TTSProvider } from '../types.ts';
+import type { ASRProvider, ChatMessage, EvaluatorProvider, LLMProvider, TTSProvider } from '../types.ts';
 import { classifyInput } from '../guard/index.ts';
+import { wrapUserContent } from '../prompt/index.ts';
 import { splitSentences } from './types.ts';
 import type { VoiceEvent, VoiceTurnMetrics } from './types.ts';
 import { judgeTurn, NUDGE_EN, type Scenario, type TurnJudge } from '../coach/index.ts';
@@ -22,6 +23,8 @@ export interface CascadeTurnOptions {
   /** judge 用的两维等级（conversation 只关心口语/词汇） */
   vector: { speaking: number; vocabulary: number };
   llm: LLMProvider;
+  /** 独立评分通道（可选）；缺省时 judge 用 llm */
+  evaluator?: EvaluatorProvider;
   asr: ASRProvider;
   tts?: TTSProvider;
   voice?: string;
@@ -97,7 +100,7 @@ export async function* cascadeVoiceTurn(opts: CascadeTurnOptions): AsyncGenerato
 
     // 3) 流式 LLM + 分句流式 TTS
     throwIfAborted();
-    const messages: ChatMessage[] = [...opts.messages, { role: 'user', content: transcript.text }];
+    const messages: ChatMessage[] = [...opts.messages, { role: 'user', content: wrapUserContent(transcript.text) }];
     let reply = '';
     let pendingText = '';
 
@@ -138,6 +141,7 @@ export async function* cascadeVoiceTurn(opts: CascadeTurnOptions): AsyncGenerato
     let judge: TurnJudge | null = null;
     try {
       judge = await judgeTurn({
+        evaluator: opts.evaluator,
         text: transcript.text,
         reply,
         scenario: opts.scenario,

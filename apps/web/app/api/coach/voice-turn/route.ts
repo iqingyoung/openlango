@@ -7,7 +7,7 @@ import {
   getTts,
   getDb,
   loadSkillStates,
-  applySignal,
+  recordLearningEvidence,
   getGenerationParams,
   insertLedgerRows,
   auditTurn,
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     .orderBy(asc(turns.idx));
   const history: ChatMessage[] = [];
   for (const t of prevTurns.slice(-10)) {
-    if (t.userText) history.push({ role: 'user', content: t.userText });
+    if (t.userText) history.push({ role: 'user', content: wrapUserContent(t.userText) });
     if (t.assistantText) history.push({ role: 'assistant', content: t.assistantText });
   }
   const vectorState = await loadSkillStates(learner.id);
@@ -128,8 +128,10 @@ export async function POST(req: Request) {
               if (judge) {
                 await insertLedgerRows(learner.id, session.id, judge);
                 const sig = signalsFromJudge(judge);
-                if (typeof sig.speaking === 'number') await applySignal(learner.id, 'speaking', sig.speaking);
-                if (typeof sig.vocabulary === 'number') await applySignal(learner.id, 'vocabulary', sig.vocabulary);
+                if (typeof sig.speaking === 'number')
+                  await recordLearningEvidence(learner.id, { skill: 'speaking', score: sig.speaking, source: 'voice_judge' });
+                if (typeof sig.vocabulary === 'number')
+                  await recordLearningEvidence(learner.id, { skill: 'vocabulary', score: sig.vocabulary, source: 'voice_judge' });
               }
               await auditTurn({ turnId, reply, scenario, llm });
               await checkRecalibration(learner.id);

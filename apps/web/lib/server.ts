@@ -10,13 +10,15 @@ import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { and, asc, eq } from 'drizzle-orm';
 import { loadConfig } from '@openlango/providers/config';
 import { createProviders, type ProviderSet } from '@openlango/providers';
-import type { ASRProvider, LLMProvider, OpenLangoConfig, SearchProvider, Skill, TTSProvider } from '@openlango/core';
+import type { ASRProvider, EvaluatorProvider, LLMProvider, OpenLangoConfig, SearchProvider, Skill, TTSProvider } from '@openlango/core';
 import {
   learners,
   skillLevels,
+  learningEvents,
   newVectorState,
   applySignal as applySignalCore,
   displayBands,
+  ensureSchema,
   type SkillVectorState,
 } from '@openlango/core';
 
@@ -70,7 +72,19 @@ export function getProviders() {
 }
 
 export function getLlm(): LLMProvider | null {
-  return getProviders().llm ?? null;
+  const llm = getProviders().llm ?? null;
+  if (!llm) return null;
+  auditedLlm ??= wrapLlmWithAudit(llm);
+  return auditedLlm;
+}
+
+/** 独立评分通道：配置了 evaluator 能力位才有（judge 与对话 LLM 解耦） */
+export function getEvaluator(): EvaluatorProvider | null {
+  return getProviders().evaluator ?? null;
+}
+
+export function getSearch(): SearchProvider | null {
+  return getProviders().search ?? null;
 }
 
 export function getAsr(): ASRProvider | null {
@@ -81,20 +95,107 @@ export function getTts(): TTSProvider | null {
   return getProviders().tts ?? null;
 }
 
+// ---------- P3 审计咽喉点：所有 LLM 调用经统一代理，落 prompt 审计 + 用量台账 ----------
+
+import { createHash } from 'node:crypto';
+import { aiUsage, promptAudit, type ChatMessage, type ChatRequest, type ChatResponse } from '@openlango/core';
+
+let auditedLlm: LLMProvider | null = null;
+
+function hashPrompt(text: string): string {
+  return createHash('sha256').update(text).digest('hex').slice(0, 16);
+}
+
+function extractModule(messages: ChatMessage[]): { module: string; version: number } {
+  const system = messages.find((m) => m.role === 'system')?.content ?? '';
+  const module = system.match(/<module name="([a-z]+)"/)?.[1] ?? 'unknown';
+  const version = Number(system.match(/<openlango_core_policy version="(\d+)"/)?.[1] ?? 0);
+  return { module, version };
+}
+
+function auditPromptUsage(req: ChatRequest, driver: string): { module: string; t0: number } {
+  const { module, version } = extractModule(req.messages);
+  const system = req.messages.find((m) => m.role === 'system')?.content ?? '';
+  // fire-and-forget：审计失败绝不影响主流程
+  void getDb()
+    .insert(promptAudit)
+    .values({ id: crypto.randomUUID(), promptName: module, version, hash: hashPrompt(system) })
+    .catch(() => {});
+  return { module, t0: Date.now() };
+}
+
+function recordUsage(
+  module: string,
+  driver: string,
+  latencyMs: number,
+  success: boolean,
+  usage?: ChatResponse['usage'],
+): void {
+  const model = getConfig().llm?.model;
+  void getDb()
+    .insert(aiUsage)
+    .values({
+      id: crypto.randomUUID(),
+      capability: 'llm',
+      driver,
+      model: typeof model === 'string' ? model : null,
+      module,
+      promptTokens: usage?.promptTokens ?? null,
+      completionTokens: usage?.completionTokens ?? null,
+      latencyMs,
+      success,
+    })
+    .catch(() => {});
+}
+
+/** LLM 审计代理：chat/chatStream 全覆盖（prompt 版本 hash + 模块 + 用量/延迟/成败） */
+function wrapLlmWithAudit(llm: LLMProvider): LLMProvider {
+  return {
+    driver: llm.driver,
+    async chat(req: ChatRequest): Promise<ChatResponse> {
+      const { module, t0 } = auditPromptUsage(req, llm.driver);
+      try {
+        const res = await llm.chat(req);
+        recordUsage(module, llm.driver, Date.now() - t0, true, res.usage);
+        return res;
+      } catch (err) {
+        recordUsage(module, llm.driver, Date.now() - t0, false);
+        throw err;
+      }
+    },
+    async *chatStream(req: ChatRequest) {
+      const { module, t0 } = auditPromptUsage(req, llm.driver);
+      try {
+        for await (const delta of llm.chatStream(req)) yield delta;
+        recordUsage(module, llm.driver, Date.now() - t0, true);
+      } catch (err) {
+        recordUsage(module, llm.driver, Date.now() - t0, false);
+        throw err;
+      }
+    },
+  };
+}
+
 // ---------- DB ----------
 
 type DB = BetterSQLite3Database<Record<string, never>>;
-let dbCache: DB | null = null;
+
+// Next dev HMR 会重新执行模块：连接句柄挂 globalThis 防止多连接导致锁与状态分裂
+const globalStore = globalThis as unknown as { __openlangoDb?: DB };
 
 export function getDb(): DB {
-  if (dbCache) return dbCache;
+  if (globalStore.__openlangoDb) return globalStore.__openlangoDb;
   const file = getConfig().database?.file ?? 'data/openlango.db';
   const dbPath = file.startsWith('/') ? file : join(REPO_ROOT, file);
   mkdirSync(dirname(dbPath), { recursive: true });
   const sqlite = new Database(dbPath);
   sqlite.pragma('journal_mode = WAL');
-  dbCache = drizzle(sqlite);
-  return dbCache;
+  sqlite.pragma('busy_timeout = 5000'); // 并发写锁重试，避免 SQLITE_BUSY
+  sqlite.pragma('synchronous = NORMAL'); // WAL 模式下的安全/吞吐平衡
+  sqlite.pragma('foreign_keys = ON'); // 级联删除与引用完整性
+  ensureSchema(sqlite); // 幂等建表：Docker/全新环境无 drizzle-kit 也能开箱即用
+  globalStore.__openlangoDb = drizzle(sqlite);
+  return globalStore.__openlangoDb;
 }
 
 // ---------- 生成参数（按模块） ----------
@@ -175,10 +276,37 @@ export async function saveSkillStates(learnerId: string, state: SkillVectorState
   }
 }
 
-export async function applySignal(learnerId: string, skill: Skill, p: number): Promise<void> {
+/** 学习证据：任何模块要影响 learner state，只能提交证据，不得直接写 skill_levels */
+export type EvidenceSource = 'coach_judge' | 'voice_judge' | 'article_quiz' | 'basic_drill' | 'placement';
+
+export interface LearningEvidence {
+  skill: Skill;
+  /** 0-100 θ 同尺度表现分，越界截断，非数值静默丢弃 */
+  score: number;
+  source: EvidenceSource;
+  detail?: string;
+}
+
+/**
+ * learner state 唯一运行时写入入口：Evidence → LevelManager → DB + 台账。
+ * （例外：placement 完成时的基线写入走 calibration 路径，不经此处）
+ */
+export async function recordLearningEvidence(learnerId: string, evidence: LearningEvidence): Promise<void> {
+  if (!SKILLS.includes(evidence.skill)) throw new Error(`recordLearningEvidence: unknown skill ${evidence.skill}`);
+  const score = Number(evidence.score);
+  if (!Number.isFinite(score)) return; // 非法信号（judge 失败等）静默丢弃
+  const clamped = Math.max(0, Math.min(100, score));
   const state = await loadSkillStates(learnerId);
-  state[skill] = applySignalCore(state[skill], p);
+  state[evidence.skill] = applySignalCore(state[evidence.skill], clamped);
   await saveSkillStates(learnerId, state);
+  await getDb().insert(learningEvents).values({
+    id: crypto.randomUUID(),
+    learnerId,
+    skill: evidence.skill,
+    score: clamped,
+    source: evidence.source,
+    detail: evidence.detail ?? null,
+  });
 }
 
 /** 展示用 bands（UI 永不见 θ 数值） */
