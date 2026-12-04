@@ -1,74 +1,156 @@
 @import 'tailwindcss';
 
-/* OpenLango 设计令牌：四套「风格方案」整体切换（data-preset）。
-   每套自带明暗 + 主色 + 圆角 + 语义色，替代旧「外观模式 × 主题色」双维度机制。
-   变量名与 shadcn token 对齐，方便日后接 shadcn 组件库。 */
+/* ==========================================================================
+   OpenLango Design System — Material 3 tokens + Metro Bento
+   来源：oplgtheme.md（17 页设计稿）。语义变量与 shadcn 命名兼容：
+   页面/组件只引用语义 token，风格切换只改变量，不碰组件代码。
+   维度：data-mode = light | dark；data-style = default | nordic | matcha
+   ========================================================================== */
 
-/* ---------- A · 现状基线（zinc 深色 + emerald） ---------- */
 :root,
-html[data-preset='a'] {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --card: #111113;
-  --muted: #18181b;
-  --muted-foreground: #a1a1aa;
-  --border: #27272a;
-  --primary: #10b981;
-  --primary-foreground: #052e21;
-  --danger: #f87171;
-  --warn: #fbbf24;
-  --preset-radius: 10px;
-}
+html[data-mode='light'] {
+  color-scheme: light;
 
-/* ---------- B · Linear 风（近黑 + violet，细边框） ---------- */
-html[data-preset='b'] {
-  --background: #08090d;
-  --foreground: #e8e9ef;
-  --card: #101218;
-  --muted: #14161e;
-  --muted-foreground: #8b8fa3;
-  --border: #1f2330;
-  --primary: #7c6cf6;
-  --primary-foreground: #0d0c1d;
-  --danger: #f0708a;
-  --warn: #e8b45a;
+  /* --- M3 palette: 主色/辅色/三色/错误 --- */
+  --primary: #2d6a51;
+  --on-primary: #e5fff0;
+  --primary-container: #b1f0d1;
+  --on-primary-container: #1d5c44;
+  --secondary: #4d6458;
+  --on-secondary: #e5fff0;
+  --secondary-container: #cfe9d9;
+  --on-secondary-container: #40574b;
+  --tertiary: #2d676e;
+  --on-tertiary: #eafcff;
+  --tertiary-container: #bbf5fd;
+  --on-tertiary-container: #235f66;
+  --danger: #a83836;
+  --on-danger: #fff7f6;
+  --danger-container: #fa746f;
+  --on-danger-container: #6e0a12;
+  --warn: #835500;
+  --on-warn: #ffffff;
+  --warn-container: #ffddb4;
+  --on-warn-container: #291800;
+
+  /* --- M3 surfaces（五级表面 + 轮廓 + 反色） --- */
+  --background: #f8faf7;
+  --foreground: #2d3432;
+  --card: #f1f4f2; /* surface-container-low：主卡 */
+  --surface-lowest: #ffffff;
+  --surface-low: #f1f4f2;
+  --surface: #ebefec;
+  --surface-high: #e4e9e6;
+  --surface-highest: #dee4e1;
+  --muted: #ebefec;
+  --muted-foreground: #5a605e;
+  --border: #adb3b0; /* outline-variant */
+  --outline: #767c7a;
+  --inverse-surface: #0c0f0e;
+  --inverse-on-surface: #9b9d9c;
+  --inverse-primary: #bfffdf;
+
   --preset-radius: 12px;
 }
 
-/* ---------- C · 暖纸学习风（stone 浅色 + terracotta） ---------- */
-html[data-preset='c'] {
-  --background: #faf9f7;
-  --foreground: #292524;
-  --card: #ffffff;
-  --muted: #f0eeea;
-  --muted-foreground: #78716c;
-  --border: #e5e2dc;
-  --primary: #c2552c;
-  --primary-foreground: #fff7f2;
-  --danger: #dc2626;
-  --warn: #d97706;
-  --preset-radius: 14px;
+html[data-mode='dark'] {
+  color-scheme: dark;
+  --primary: #5faf83;
+  --on-primary: #002113;
+  --primary-container: #2f5b48;
+  --on-primary-container: #beeed5;
+  --secondary: #b3ccbe;
+  --on-secondary: #2f453a;
+  --secondary-container: #2a4035;
+  --on-secondary-container: #acc5b7;
+  --tertiary: #ebfdff;
+  --on-tertiary: #2d676e;
+  --tertiary-container: #bbf5fd;
+  --on-tertiary-container: #235f66;
+  --danger: #fa746f;
+  --on-danger: #490006;
+  --danger-container: #871f21;
+  --on-danger-container: #ff9993;
+  --warn: #af8354;
+  --on-warn: #1f1205;
+  --warn-container: #412c0e;
+  --on-warn-container: #ffddb4;
+
+  --background: #0c0f0e;
+  --foreground: #e1e7e4;
+  --card: #101413; /* surface-container-low */
+  --surface-lowest: #090c0b;
+  --surface-low: #101413;
+  --surface: #161b19;
+  --surface-high: #1b211f;
+  --surface-highest: #212725;
+  --muted: #161b19;
+  --muted-foreground: #a6acaa;
+  --border: #434947;
+  --outline: #707774;
+  --inverse-surface: #f8faf7;
+  --inverse-on-surface: #535654;
+  --inverse-primary: #3b6854;
 }
 
-/* ---------- D · Clean Light（纯白 + indigo） ---------- */
-html[data-preset='d'] {
-  --background: #ffffff;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --border: #e2e8f0;
-  --primary: #4f46e5;
-  --primary-foreground: #eef2ff;
-  --danger: #dc2626;
-  --warn: #d97706;
-  --preset-radius: 16px;
+/* ---------- 个人风格覆盖 1 · Nordic Ink（深夜板岩 + 冰川青 + 暖铜） ---------- */
+html[data-style='nordic'][data-mode='dark'] {
+  --primary: #5aa8a8;
+  --on-primary: #061819;
+  --primary-container: #1b3338;
+  --on-primary-container: #bbe5e5;
+  --secondary: #9aa7b4;
+  --on-secondary: #0d1117;
+  --secondary-container: #222c3b;
+  --on-secondary-container: #c6d3df;
+  --warn: #d8a860;
+  --on-warn: #1c1304;
+  --warn-container: #2e2312;
+  --on-warn-container: #f2d6a7;
+  --background: #0d1117;
+  --foreground: #e6edf3;
+  --card: #131922;
+  --surface-lowest: #090c11;
+  --surface-low: #131922;
+  --surface: #1a222e;
+  --surface-high: #222c3b;
+  --surface-highest: #2e3b4e;
+  --muted: #1a222e;
+  --muted-foreground: #9aa7b4;
+  --border: #2b3647;
+  --outline: #9aa7b4;
+  --inverse-surface: #e6edf3;
+  --inverse-on-surface: #222c3b;
 }
 
-/* C/D 浅色方案的卡片微阴影，增强层次（B 深色靠内描边） */
-html[data-preset='c'] .shadow-card,
-html[data-preset='d'] .shadow-card {
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+/* ---------- 个人风格覆盖 2 · Matcha Chalk（矿物粉笔 + 森林橄榄 + 陶土） ---------- */
+html[data-style='matcha'][data-mode='light'] {
+  --primary: #3b5b49;
+  --on-primary: #ffffff;
+  --primary-container: #dce6df;
+  --on-primary-container: #263e31;
+  --secondary: #4d5b53;
+  --on-secondary: #ffffff;
+  --secondary-container: #e6eae4;
+  --on-secondary-container: #263e31;
+  --warn: #8a462c;
+  --on-warn: #ffffff;
+  --warn-container: #f5e5de;
+  --on-warn-container: #5c2b18;
+  --background: #eef1ec;
+  --foreground: #1f2a24;
+  --card: #ffffff;
+  --surface-lowest: #ffffff;
+  --surface-low: #ffffff;
+  --surface: #e6eae4;
+  --surface-high: #dce2d9;
+  --surface-highest: #c7d0c4;
+  --muted: #e6eae4;
+  --muted-foreground: #4d5b53;
+  --border: #c5ccc4;
+  --outline: #4d5b53;
+  --inverse-surface: #1f2a24;
+  --inverse-on-surface: #c7d0c4;
 }
 
 @theme inline {
@@ -79,39 +161,132 @@ html[data-preset='d'] .shadow-card {
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-foreground: var(--on-primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-secondary: var(--secondary);
+  --color-on-secondary: var(--on-secondary);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
+  --color-tertiary: var(--tertiary);
+  --color-on-tertiary: var(--on-tertiary);
+  --color-tertiary-container: var(--tertiary-container);
+  --color-on-tertiary-container: var(--on-tertiary-container);
   --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --color-danger-container: var(--danger-container);
+  --color-on-danger-container: var(--on-danger-container);
   --color-warn: var(--warn);
-  /* rounded-sm/md/lg/xl 跟随当前方案的圆角 */
-  --radius-sm: calc(var(--preset-radius) - 4px);
-  --radius-md: calc(var(--preset-radius) - 2px);
-  --radius-lg: var(--preset-radius);
-  --radius-xl: calc(var(--preset-radius) + 4px);
+  --color-on-warn: var(--on-warn);
+  --color-warn-container: var(--warn-container);
+  --color-on-warn-container: var(--on-warn-container);
+  --color-surface-lowest: var(--surface-lowest);
+  --color-surface-low: var(--surface-low);
+  --color-surface: var(--surface);
+  --color-surface-high: var(--surface-high);
+  --color-surface-highest: var(--surface-highest);
+  --color-outline: var(--outline);
+  --color-inverse-surface: var(--inverse-surface);
+  --color-inverse-on-surface: var(--inverse-on-surface);
+
+  /* 设计稿字号阶 */
+  --text-display: 48px;
+  --text-display--line-height: 54px;
+  --text-display--letter-spacing: -0.75px;
+  --text-display--font-weight: 300;
+  --text-headline: 40px;
+  --text-headline--line-height: 46px;
+  --text-headline--letter-spacing: -0.5px;
+  --text-headline--font-weight: 300;
+  --text-headline-md: 24px;
+  --text-headline-md--line-height: 30px;
+  --text-headline-md--font-weight: 300;
+  --text-title-lg: 20px;
+  --text-title-lg--line-height: 26px;
+  --text-title-md: 16px;
+  --text-title-md--line-height: 22px;
+  --text-title-md--font-weight: 500;
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 22px;
+  --text-body-md: 13px;
+  --text-body-md--line-height: 19px;
+  --text-body-sm: 12px;
+  --text-body-sm--line-height: 17px;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--font-weight: 500;
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--font-weight: 500;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 15px;
+  --text-mono-lg: 20px;
+  --text-mono-md: 13px;
+  --text-mono-sm: 12px;
+
+  --font-display: 'Jost', 'Avenir Next', 'Segoe UI', sans-serif;
+  --font-body: 'Jost', 'Avenir Next', 'Segoe UI', sans-serif;
+  --font-label: 'Jost', 'Avenir Next', 'Segoe UI', sans-serif;
+  --font-mono: 'Source Code Pro', 'SFMono-Regular', Consolas, monospace;
+
+  --radius-sm: 2px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 28px;
+  --spacing-gutter-xl: 40px;
+  --spacing-section: 40px;
+  --spacing-page-margin: 16px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --spacing-section: 56px;
+    --spacing-page-margin: 32px;
+  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  transition: background-color 0.2s, color 0.2s;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.12s ease-out, color 0.12s ease-out;
 }
 
-@keyframes spin-slow {
-  to { transform: rotate(360deg); }
+::selection {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
 }
+
+@keyframes spin-slow { to { transform: rotate(360deg); } }
 .animate-slow-spin { animation: spin-slow 1s linear infinite; }
-
-@keyframes blink {
-  50% { opacity: 0; }
-}
+@keyframes blink { 50% { opacity: 0; } }
 .animate-caret { animation: blink 1s infinite; }
+@keyframes pulse-soft { 50% { opacity: 0.45; } }
+.skeleton { background: var(--surface-high); border-radius: 12px; animation: pulse-soft 1.4s ease-in-out infinite; }
 
-/* dashboard 骨架屏 */
-@keyframes pulse-soft {
-  50% { opacity: 0.45; }
-}
-.skeleton {
-  background: var(--muted);
-  border-radius: var(--preset-radius);
-  animation: pulse-soft 1.4s ease-in-out infinite;
+/* 设计稿里的 Material Symbols 图标：字体加载失败时退化为不占位的 inline-block */
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
 }

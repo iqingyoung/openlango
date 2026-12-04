@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import VoicePanel from './VoicePanel';
+import { PageShell, PageHeader } from '@/components/PageShell';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 
 interface Correction {
   wrong: string;
@@ -24,12 +25,20 @@ interface Scenario {
   targetWords: string[];
 }
 
+const SUGGESTED = ['机场值机', '求职面试', '点咖啡', '聊 AI 新闻'];
+
+const FEATURES = [
+  { icon: 'tune', title: '等级匹配', desc: '对话难度跟随你持续的口语与词汇等级动态调整。' },
+  { icon: 'edit_note', title: '轻纠错', desc: '自然的措辞建议就地出现，不打断对话节奏。' },
+  { icon: 'mic', title: '语音可选', desc: '随时在打字与口语练习之间切换，每一轮都自由。' },
+];
+
 /** 纠错折叠：默认只显示条数，点开再展开 */
 function Corrections({ items }: { items: Correction[] }) {
   const [open, setOpen] = useState(false);
   if (items.length === 0) return null;
   return (
-    <div className="mt-2 border-t border-dashed border-border pt-2 text-[12.5px] text-muted-foreground">
+    <div className="mt-2 border-t border-dashed border-outline-variant pt-2 text-body-sm text-muted-foreground">
       {!open ? (
         <button onClick={() => setOpen(true)} className="cursor-pointer hover:text-foreground">
           💡 {items.length} 处纠错建议 ▾
@@ -80,7 +89,7 @@ export default function CoachPage() {
         setMessages(
           data.messages.length > 0
             ? data.messages
-            : [{ role: 'assistant', text: `Scenario ready: ${data.scenario.title}. ${data.scenario.goal} Let's begin!` }],
+            : [{ role: 'assistant', text: `场景已就绪：${data.scenario.title}。${data.scenario.goal} Let's begin!` }],
         );
       })
       .catch(() => setWarning('恢复会话失败：会话不存在或已损坏。'));
@@ -117,7 +126,7 @@ export default function CoachPage() {
     } else {
       setWarning(null);
     }
-    setMessages([{ role: 'assistant', text: `Scenario ready: ${data.scenario.title}. ${data.scenario.goal} Let's begin!` }]);
+    setMessages([{ role: 'assistant', text: `场景已就绪：${data.scenario.title}。${data.scenario.goal} Let's begin!` }]);
   }
 
   async function send() {
@@ -197,66 +206,117 @@ export default function CoachPage() {
   }, []);
 
   return (
-    <main className="mx-auto flex h-[calc(100dvh-56px)] w-full max-w-2xl flex-col px-4 pb-4 pt-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">教练对话</h1>
-        {sessionId && (
-          <Button variant="ghost" onClick={endSession} className="px-3 py-1.5 text-[13px]">
-            结束对话
-          </Button>
-        )}
-      </div>
+    <PageShell compact>
+      <PageHeader
+        eyebrow="C · Voice Coaching"
+        title="教练对话"
+        description="输入想练习的场景，例如机场值机、求职面试、点咖啡或聊 AI 新闻。"
+        badges={
+          <>
+            <Badge>
+              <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+              口语练习 · 轻纠错
+            </Badge>
+            {sessionId && (
+              <Button variant="ghost" onClick={endSession} className="px-4 py-1.5 text-label-md">
+                结束对话
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {!sessionId && (
         <>
-          <p className="mt-2 text-sm text-muted-foreground">
-            输入你想练的场景（如：机场值机、面试、点咖啡、聊 AI 新闻）。
-          </p>
-          <div className="mt-4 flex gap-2">
-            <input
-              value={interest}
-              onChange={(e) => setInterest(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && start()}
-              placeholder="想练什么场景？"
-              className="flex-1 rounded-lg border border-border bg-muted px-4 py-2.5 text-sm outline-none focus:border-primary/60"
-            />
-            <Button onClick={start} disabled={busy}>生成场景</Button>
-          </div>
+          <section className="flex flex-col gap-gutter-lg rounded-lg border border-outline-variant bg-card p-gutter-xl">
+            <form
+              className="flex flex-col items-stretch gap-gutter-md sm:flex-row sm:items-center"
+              onSubmit={(e) => { e.preventDefault(); void start(); }}
+            >
+              <label htmlFor="coach-scenario" className="font-label text-label-lg text-foreground">
+                想练什么场景？
+              </label>
+              <input
+                id="coach-scenario"
+                value={interest}
+                onChange={(e) => setInterest(e.target.value)}
+                placeholder="例如：机场值机、面试、点咖啡…"
+                className="flex-1 rounded-md border border-outline-variant bg-surface-lowest px-gutter-md py-3 font-body text-body-lg text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+              />
+              <Button type="submit" disabled={busy} className="shrink-0 px-6 py-3">
+                {busy ? '生成中…' : '生成场景'}
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+              </Button>
+            </form>
+            <div className="flex flex-wrap items-center justify-between gap-gutter-md border-t border-outline-variant pt-gutter-md">
+              <div className="flex flex-wrap items-center gap-gutter-sm">
+                <span className="text-body-sm text-muted-foreground">推荐：</span>
+                {SUGGESTED.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setInterest(s)}
+                    className="rounded-full border border-outline-variant bg-surface px-3.5 py-1.5 font-label text-label-md text-foreground transition-colors hover:border-primary"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+              <span className="text-body-sm text-muted-foreground">语音输入可在会话中开启</span>
+            </div>
+          </section>
+
+          <section aria-label="教练特性" className="grid grid-cols-1 gap-gutter-lg md:grid-cols-3">
+            {FEATURES.map((f) => (
+              <article key={f.title} className="flex flex-col justify-between gap-gutter-md rounded-lg border border-outline-variant bg-surface-low p-gutter-lg">
+                <header className="flex items-center justify-between gap-gutter-sm">
+                  <h2 className="font-display text-title-lg text-foreground">{f.title}</h2>
+                  <span className="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">{f.icon}</span>
+                </header>
+                <p className="text-body-sm text-muted-foreground">{f.desc}</p>
+              </article>
+            ))}
+          </section>
         </>
       )}
 
       {scenario && (
-        <Card className="shadow-card mt-4 shrink-0">
-          <div className="font-semibold">{scenario.title}</div>
-          <div className="mt-1 text-[13px] text-muted-foreground">{scenario.persona}</div>
-          <div className="mt-1 text-[13px] text-muted-foreground">目标：{scenario.goal}</div>
+        <section className="shrink-0 rounded-lg border border-outline-variant bg-card p-gutter-lg">
+          <div className="flex flex-wrap items-start justify-between gap-gutter-sm">
+            <div>
+              <div className="font-display text-title-md text-foreground">{scenario.title}</div>
+              <div className="mt-1 text-body-md text-muted-foreground">{scenario.persona}</div>
+              <div className="mt-1 text-body-md text-muted-foreground">目标：{scenario.goal}</div>
+            </div>
+            <span className="rounded-full bg-surface-high px-3 py-1 font-mono text-mono-sm text-muted-foreground">Session Active</span>
+          </div>
           {scenario.targetWords.length > 0 && (
-            <div className="mt-2 text-[13px]">
-              目标词：
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <span className="text-body-sm text-muted-foreground">目标词：</span>
               {scenario.targetWords.map((w) => (
-                <span key={w} className="mr-1.5 inline-block rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs">{w}</span>
+                <span key={w} className="rounded-full border border-outline-variant bg-surface px-2.5 py-0.5 text-label-sm">{w}</span>
               ))}
             </div>
           )}
-        </Card>
+        </section>
       )}
 
       {warning && (
-        <div className="mt-3 shrink-0 rounded-lg border border-warn/60 bg-warn/10 p-3 text-[13px]">{warning}</div>
+        <div className="shrink-0 rounded-md border border-warn/50 bg-warn-container/30 p-gutter-md text-body-md">{warning}</div>
       )}
 
       {sessionId && (
         <>
           <VoicePanel slim sessionId={sessionId} onUserText={onUserText} onAssistantDelta={onAssistantDelta} onAssistantFinal={onAssistantFinal} />
 
-          <div ref={scrollRef} className="mt-3 grid min-h-0 flex-1 content-start gap-2.5 overflow-y-auto">
+          <div ref={scrollRef} className="grid min-h-0 flex-1 content-start gap-gutter-md overflow-y-auto rounded-lg border border-outline-variant bg-surface-lowest/60 p-gutter-md">
             {messages.map((m, i) => (
               <div
                 key={i}
-                className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap ${
+                className={`max-w-[85%] rounded-md px-gutter-md py-2.5 text-body-md whitespace-pre-wrap ${
                   m.role === 'user'
-                    ? 'ml-auto border border-primary/30 bg-primary/15'
-                    : 'border border-border bg-card'
+                    ? 'ml-auto border border-primary/40 bg-primary-container text-on-primary-container'
+                    : 'border border-outline-variant bg-card text-foreground'
                 }`}
               >
                 <div>{m.text}</div>
@@ -265,7 +325,7 @@ export default function CoachPage() {
             ))}
           </div>
 
-          <div className="mt-3 flex shrink-0 items-end gap-2">
+          <div className="flex shrink-0 items-end gap-gutter-sm">
             <textarea
               ref={taRef}
               value={input}
@@ -282,12 +342,12 @@ export default function CoachPage() {
               }}
               rows={1}
               placeholder={busy ? '教练思考中…' : '用英语说点什么…（Enter 发送 / Shift+Enter 换行）'}
-              className="flex-1 resize-none rounded-lg border border-border bg-muted px-4 py-2.5 text-sm outline-none focus:border-primary/60"
+              className="flex-1 resize-none rounded-md border border-outline-variant bg-surface-lowest px-gutter-md py-2.5 font-body text-body-md text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
             />
-            <Button onClick={send} disabled={busy}>{busy ? '…' : '发送'}</Button>
+            <Button onClick={send} disabled={busy} className="px-6">{busy ? '…' : '发送'}</Button>
           </div>
         </>
       )}
-    </main>
+    </PageShell>
   );
 }

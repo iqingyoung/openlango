@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { PageShell, PageHeader } from '@/components/PageShell';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
 interface ArticleData {
@@ -117,119 +116,174 @@ export default function ArticlePage() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8">
-      <h1 className="text-xl font-bold">分级文章</h1>
-      <div className="mt-4 flex gap-2">
-        <input
-          value={topic}
-          onChange={(e) => setTopic(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && generate()}
-          placeholder="多个话题用逗号、顿号、斜杠分隔；关键词内用空格，等同 + 号。如：ai、politics 或 gpt astra"
-          className="flex-1 rounded-lg border border-border bg-muted px-4 py-2.5 text-sm outline-none focus:border-primary/60"
-        />
-        <Button onClick={generate} disabled={busy}>{busy ? '生成中…' : '生成'}</Button>
-      </div>
-      <div className="mt-2 flex items-center gap-2 text-[13px]">
-        <span className="text-muted-foreground">新闻时间窗：</span>
-        {([['day', '最近 24 小时'], ['week', '最近一周']] as const).map(([v, label]) => (
-          <button
-            key={v}
-            onClick={() => setFreshness(v)}
-            className={`rounded-full px-3 py-1 text-xs transition ${
-              freshness === v ? 'bg-primary text-primary-foreground' : 'border border-border bg-muted text-muted-foreground'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+    <PageShell>
+      <PageHeader
+        eyebrow="A · News & Articles"
+        title="分级文章"
+        description="把实时 RSS 话题改写成与你等级匹配的文章，附生词高亮与理解题。"
+        badges={
+          <Badge>
+            <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+            阅读等级 · RSS 信号
+          </Badge>
+        }
+      />
 
-      {error && <div className="mt-3 text-sm text-danger">{error}</div>}
-      {stage !== 'idle' && (
-        <Card className="shadow-card mt-4 flex items-center gap-3">
-          <span className="inline-block h-3.5 w-3.5 animate-slow-spin rounded-full border-2 border-primary border-t-transparent" />
-          <div className="flex-1 text-sm">
-            {stage === 'search'
-              ? '正在抓取热点信号…'
-              : '正在按你的等级生成文章…（一般 30~120 秒，取决于模型速度）'}
-            <span className="ml-2 text-muted-foreground">{elapsed}s</span>
+      <section className="flex flex-col gap-gutter-lg rounded-lg border border-outline-variant bg-card p-gutter-xl">
+        <form
+          className="flex flex-col items-stretch gap-gutter-md sm:flex-row sm:items-center"
+          onSubmit={(e) => { e.preventDefault(); void generate(); }}
+        >
+          <label htmlFor="article-topic" className="font-label text-label-lg text-foreground">话题</label>
+          <input
+            id="article-topic"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && generate()}
+            placeholder="多个话题用逗号、顿号、斜杠分隔；关键词内用空格。如：ai、politics"
+            className="flex-1 rounded-md border border-outline-variant bg-surface-lowest px-gutter-md py-3 font-body text-body-md text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+          />
+          <Button type="submit" disabled={busy} className="shrink-0 px-6 py-3">
+            {busy ? '生成中…' : '生成'}
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+          </Button>
+        </form>
+        <div className="flex flex-wrap items-center justify-between gap-gutter-md border-t border-outline-variant pt-gutter-md">
+          <div className="flex flex-wrap items-center gap-gutter-sm">
+            <span className="text-body-sm text-muted-foreground">新闻时间窗：</span>
+            {([['day', '最近 24 小时'], ['week', '最近一周']] as const).map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setFreshness(v)}
+                className={`rounded-full px-4 py-1.5 font-label text-label-md transition-colors ${
+                  freshness === v
+                    ? 'bg-primary text-on-primary'
+                    : 'border border-outline-variant bg-surface text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          <Button variant="ghost" onClick={cancel} className="px-3 py-1.5 text-[13px]">取消</Button>
-        </Card>
+          <span className="text-body-sm text-muted-foreground">RSS 信号源按你的阅读等级匹配</span>
+        </div>
+      </section>
+
+      {error && <div className="rounded-md border border-danger/40 bg-danger-container/20 p-gutter-md text-body-md text-danger">{error}</div>}
+
+      {stage !== 'idle' && (
+        <section className="flex items-center gap-gutter-md rounded-md border border-outline-variant bg-card p-gutter-md">
+          <span className="inline-block h-3.5 w-3.5 animate-slow-spin rounded-full border-2 border-primary border-t-transparent" />
+          <div className="flex-1 text-body-md">
+            {stage === 'search' ? '正在抓取热点信号…' : '正在按你的等级生成文章…（一般 30~120 秒）'}
+            <span className="ml-2 font-mono text-mono-sm text-muted-foreground">{elapsed}s</span>
+          </div>
+          <Button variant="ghost" onClick={cancel} className="px-4 py-1.5 text-label-md">取消</Button>
+        </section>
       )}
       {stageInfo && stage === 'idle' && !article && (
-        <div className="mt-3 text-sm text-muted-foreground">{stageInfo}</div>
+        <div className="text-body-md text-muted-foreground">{stageInfo}</div>
       )}
 
       {article && (
-        <Card className="mt-5">
-          <div className="flex items-baseline justify-between">
-            <h2 className="m-0 text-lg font-semibold">{article.title}</h2>
-            <Badge>{article.cefr}</Badge>
-          </div>
-          <p className="mt-3 whitespace-pre-wrap text-[15px] leading-7">{article.body}</p>
+        <section className="grid grid-cols-1 gap-gutter-lg lg:grid-cols-12 lg:items-start">
+          <article className="rounded-lg border border-outline-variant bg-card p-gutter-xl lg:col-span-8">
+            <header className="flex flex-col gap-gutter-sm border-b border-outline-variant pb-gutter-md">
+              <div className="flex flex-wrap items-center gap-gutter-sm">
+                <span className="font-label text-label-md text-primary">{article.cefr} Reading</span>
+                <span className="text-body-sm text-muted-foreground">·</span>
+                <span className="text-body-sm text-muted-foreground">RSS 信号：话题聚合</span>
+                <span className="ml-auto font-mono text-mono-sm text-muted-foreground">3 min read</span>
+              </div>
+              <h2 className="font-display text-headline-md text-foreground text-balance">{article.title}</h2>
+            </header>
+            <p className="mt-gutter-md max-w-prose whitespace-pre-wrap text-pretty text-body-lg leading-8 text-foreground">{article.body}</p>
 
-          {article.newWords.length > 0 && (
-            <div className="mt-4">
-              <div className="mb-1.5 text-[13px] text-muted-foreground">本篇新词（已自动加入复习队列）：</div>
-              {article.newWords.map((w) => (
-                <Badge key={w.word} className="mr-1.5 mb-1">{w.word} · {w.cefr}</Badge>
-              ))}
-            </div>
-          )}
-          {article.grammarPoints.length > 0 && (
-            <div className="mt-4">
-              <div className="mb-1.5 text-[13px] text-muted-foreground">涉及语法点（可在 Basic 中练测）：</div>
-              {article.grammarPoints.map((g) => (
-                <Badge key={g.id} className="mr-1.5 mb-1">{g.name} · {g.zh}</Badge>
-              ))}
-            </div>
-          )}
-          {article.sources.length > 0 && (
-            <div className="mt-4 text-xs text-muted-foreground">
-              话题信号源：
-              {article.sources.map((s) => (
-                <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="mr-3 text-primary underline">
-                  {s.title.slice(0, 40)}
-                </a>
-              ))}
-            </div>
-          )}
+            {article.sources.length > 0 && (
+              <div className="mt-gutter-lg border-t border-outline-variant pt-gutter-md text-body-sm text-muted-foreground">
+                话题信号源：
+                {article.sources.map((s) => (
+                  <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="mr-3 text-primary underline">
+                    {s.title.slice(0, 40)}
+                  </a>
+                ))}
+              </div>
+            )}
+          </article>
 
-          {article.quiz.length > 0 && (
-            <div className="mt-5 border-t border-border pt-4">
-              <div className="mb-3 font-semibold">理解题</div>
-              {article.quiz.map((q, qi) => (
-                <div key={qi} className="mb-4">
-                  <div className="text-sm">{qi + 1}. {q.q}</div>
-                  <div className="mt-2 grid gap-2">
-                    {q.options.map((opt, oi) => (
-                      <button
-                        key={oi}
-                        type="button"
-                        onClick={() => setAnswers((a) => a.map((v, i) => (i === qi ? oi : v)))}
-                        className={`cursor-pointer rounded-lg border px-3 py-2 text-left text-sm transition ${
-                          answers[qi] === oi
-                            ? 'border-primary bg-primary/10'
-                            : 'border-border bg-muted hover:border-primary/60'
-                        }`}
-                      >
-                        {String.fromCharCode(65 + oi)}. {opt}
-                      </button>
-                    ))}
+          <div className="flex flex-col gap-gutter-lg lg:col-span-4">
+            {article.newWords.length > 0 && (
+              <section className="rounded-lg border border-outline-variant bg-card p-gutter-lg">
+                <h2 className="font-display text-title-lg text-foreground">目标词汇</h2>
+                <p className="mt-1 text-body-sm text-muted-foreground">已自动加入 Basic 复习队列（FSRS）</p>
+                <ul className="mt-gutter-md flex flex-col gap-gutter-sm">
+                  {article.newWords.map((w) => (
+                    <li key={w.word} className="rounded-md border border-outline-variant bg-surface p-gutter-md">
+                      <div className="flex items-baseline justify-between gap-gutter-sm">
+                        <span className="font-display text-title-md text-foreground">{w.word}</span>
+                        <span className="font-mono text-mono-sm text-muted-foreground">{w.cefr}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {article.grammarPoints.length > 0 && (
+              <section className="rounded-lg border border-outline-variant bg-card p-gutter-lg">
+                <h2 className="font-display text-title-lg text-foreground">语法点</h2>
+                <p className="mt-1 text-body-sm text-muted-foreground">可在 Basic 中练测</p>
+                <div className="mt-gutter-md flex flex-wrap gap-gutter-sm">
+                  {article.grammarPoints.map((g) => (
+                    <Badge key={g.id}>{g.name} · {g.zh}</Badge>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {article.quiz.length > 0 && (
+              <section className="rounded-lg border border-outline-variant bg-card p-gutter-lg">
+                <div className="flex items-baseline justify-between">
+                  <h2 className="font-display text-title-lg text-foreground">理解题</h2>
+                  <span className="font-mono text-mono-sm text-muted-foreground">{answers.filter((a) => a >= 0).length} / {article.quiz.length}</span>
+                </div>
+                <div className="mt-gutter-md flex flex-col gap-gutter-lg">
+                  {article.quiz.map((q, qi) => (
+                    <div key={qi}>
+                      <div className="text-body-md text-foreground">{qi + 1}. {q.q}</div>
+                      <div className="mt-gutter-sm grid gap-gutter-sm">
+                        {q.options.map((opt, oi) => (
+                          <button
+                            key={oi}
+                            type="button"
+                            onClick={() => setAnswers((a) => a.map((v, i) => (i === qi ? oi : v)))}
+                            className={`rounded-md border px-gutter-md py-2.5 text-left text-body-md transition-colors ${
+                              answers[qi] === oi
+                                ? 'border-primary bg-primary-container text-on-primary-container'
+                                : 'border-outline-variant bg-surface text-foreground hover:border-primary'
+                            }`}
+                          >
+                            {String.fromCharCode(65 + oi)}. {opt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <Button onClick={submitQuiz} disabled={busy || answers.some((a) => a < 0)} className="mt-gutter-lg w-full">
+                  提交答案
+                </Button>
+                {score && (
+                  <div className={`mt-gutter-md text-body-md ${score.correctCount === score.total ? 'text-primary' : ''}`}>
+                    答对 {score.correctCount}/{score.total} —— 等级已自动校准
                   </div>
-                </div>
-              ))}
-              <Button onClick={submitQuiz} disabled={busy || answers.some((a) => a < 0)}>提交答案</Button>
-              {score && (
-                <div className={`mt-3 text-sm ${score.correctCount === score.total ? 'text-primary' : ''}`}>
-                  答对 {score.correctCount}/{score.total} —— 等级已自动校准
-                </div>
-              )}
-            </div>
-          )}
-        </Card>
+                )}
+              </section>
+            )}
+          </div>
+        </section>
       )}
-    </main>
+    </PageShell>
   );
 }

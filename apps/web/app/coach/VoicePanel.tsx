@@ -334,35 +334,35 @@ export default function VoicePanel({ sessionId, slim, onUserText, onAssistantDel
   useEffect(() => () => stop(), [stop]); // 卸载清理
 
   const statusRow = (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center gap-gutter-md">
       {status === 'off' ? (
-        <Button onClick={start} className={slim ? 'px-3 py-1.5 text-[13px]' : ''}>🎤 开启语音模式</Button>
+        <Button onClick={start} className={slim ? 'px-4 py-1.5 text-label-md' : ''}>🎤 开启语音模式</Button>
       ) : (
-        <Button variant="danger" onClick={stop} className={slim ? 'px-3 py-1.5 text-[13px]' : ''}>⏹ 结束语音</Button>
+        <Button variant="danger" onClick={stop} className={slim ? 'px-4 py-1.5 text-label-md' : ''}>⏹ 结束语音</Button>
       )}
-      <div className={`text-sm text-muted-foreground ${slim ? 'text-[12px]' : 'min-w-52'}`}>{STATUS_LABEL[status]}</div>
+      <div className={`text-body-md text-muted-foreground ${slim ? 'text-body-sm' : 'min-w-52'}`}>{STATUS_LABEL[status]}</div>
       {slim && metrics && (
-        <span className="text-[11px] text-muted-foreground">
+        <span className="font-mono text-mono-sm text-muted-foreground">
           ASR {metrics.asrMs}ms · 首 token {metrics.firstTokenMs ?? '-'}ms · 首音频 {metrics.firstAudioMs ?? '-'}ms
         </span>
       )}
-      {error && <div className={`text-[12px] text-danger ${slim ? 'w-full' : ''}`}>{error}</div>}
+      {error && <div className={`text-body-sm text-danger ${slim ? 'w-full' : ''}`}>{error}</div>}
     </div>
   );
 
   if (slim) {
-    return <div className="shrink-0 rounded-lg border border-border bg-card px-3 py-2">{statusRow}</div>;
+    return <div className="shrink-0 rounded-md border border-outline-variant bg-card px-gutter-md py-2.5">{statusRow}</div>;
   }
 
   return (
     <Card className="mb-4">
       {statusRow}
       {metrics && (
-        <div className="mt-2 inline-block rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+        <div className="mt-2 inline-block rounded-full bg-surface px-3 py-1 font-mono text-mono-sm text-muted-foreground">
           ASR {metrics.asrMs}ms · 首 token {metrics.firstTokenMs ?? '-'}ms · 首音频 {metrics.firstAudioMs ?? '-'}ms · 总 {metrics.totalMs}ms
         </div>
       )}
-      {error && <div className="mt-2 text-[13px] text-danger">{error}</div>}
+      {error && <div className="mt-2 text-body-md text-danger">{error}</div>}
     </Card>
   );
 }

@@ -2,15 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Card, CardTitle } from '@/components/ui/card';
+import { PageShell, PageHeader, ProgressDots } from '@/components/PageShell';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/cn';
 
-const SKILL_ZH: Record<string, string> = {
-  reading: '阅读',
-  listening: '听力',
-  speaking: '口语',
-  vocabulary: '词汇',
-  grammar: '语法',
-};
+const SKILLS = [
+  { key: 'reading', zh: '阅读', icon: 'menu_book' },
+  { key: 'listening', zh: '听力', icon: 'headphones' },
+  { key: 'speaking', zh: '口语', icon: 'record_voice_over' },
+  { key: 'vocabulary', zh: '词汇', icon: 'dictionary' },
+  { key: 'grammar', zh: '语法', icon: 'spellcheck' },
+] as const;
 
 interface Status {
   bands: Record<string, string>;
@@ -25,18 +27,37 @@ interface Status {
   llmConfigured: boolean;
 }
 
-const DOTS = 5;
-
-function ProgressDots({ p }: { p: number }) {
-  const filled = Math.round(p * DOTS);
-  return (
-    <div className="mt-1.5 flex justify-center gap-[3px]">
-      {Array.from({ length: DOTS }).map((_, i) => (
-        <span key={i} className={`h-[5px] w-[5px] rounded-full ${i < filled ? 'bg-primary' : 'bg-border'}`} />
-      ))}
-    </div>
-  );
-}
+const MODULES = [
+  {
+    href: '/article',
+    tag: 'A · News & Articles',
+    title: 'Article',
+    desc: 'RSS 热点按你的等级改写，配生词高亮与理解题。',
+    icon: 'article',
+  },
+  {
+    href: '/basic',
+    tag: 'B · Words & Grammar',
+    title: 'Basic',
+    desc: 'FSRS 间隔复习词汇，配针对弱项的语法练测。',
+    icon: 'style',
+  },
+  {
+    href: '/coach',
+    tag: 'C · Voice Coaching',
+    title: 'Coach',
+    desc: '按等级匹配场景对话，轻纠错，语音可选。',
+    icon: 'chat_bubble',
+  },
+  {
+    href: '/placement',
+    tag: 'Recommended First Step',
+    title: 'Placement Test',
+    desc: '8 题自适应，校准五维 CEFR 基线。',
+    icon: 'tune',
+    warn: true,
+  },
+];
 
 export default function Home() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -48,121 +69,179 @@ export default function Home() {
       .catch(() => setStatus(null));
   }, []);
 
-  const showSkeleton = status === null;
-
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8">
-      <h1 className="text-xl font-bold">仪表盘</h1>
-      <p className="mt-1 text-sm text-muted-foreground">模型可换，学习状态持久。</p>
+    <PageShell>
+      <PageHeader
+        title="仪表盘"
+        description="模型可替换，学习状态持久留存。"
+        badges={status && (
+          <>
+            <Badge>
+              <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+              学习中 {status.learningWords} · 已掌握 {status.masteredWords}
+            </Badge>
+            {!status.placed && (
+              <Link
+                href="/placement"
+                className="inline-flex items-center gap-gutter-xs rounded-full bg-warn-container px-3 py-1.5 font-label text-label-md text-on-warn-container transition-opacity hover:opacity-90"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">bolt</span>
+                未定级 · 去做定级测试
+              </Link>
+            )}
+          </>
+        )}
+      />
 
       {status && !status.llmConfigured && (
-        <div className="mt-5 rounded-lg border border-warn/60 bg-warn/10 p-4 text-sm">
-          ⚠️ <b>模型未配置</b>：复制 <code>.env.example</code> 为 <code>.env</code> 填入 API key 后重启 dev。
-          去 <Link href="/settings" className="text-primary underline">设置与状态</Link> 页可一键测试连接。
+        <div role="region" aria-label="模型配置提示" className="flex flex-col gap-gutter-md rounded-md border border-warn/50 bg-warn-container/30 p-gutter-md sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-gutter-md">
+            <span className="material-symbols-outlined mt-0.5 shrink-0 text-title-lg text-warn" aria-hidden="true">warning</span>
+            <div className="flex flex-col gap-gutter-xs">
+              <h2 className="font-display text-title-md text-foreground">模型未配置</h2>
+              <p className="text-body-md text-muted-foreground">
+                复制 <code className="font-mono text-mono-sm text-warn">.env.example</code> 为{' '}
+                <code className="font-mono text-mono-sm text-warn">.env</code>，填入 API key 后重启 dev。
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/settings"
+            className="inline-flex shrink-0 items-center justify-center gap-gutter-xs rounded-full bg-warn px-5 py-2.5 font-label text-label-lg text-on-warn transition-opacity hover:opacity-90"
+          >
+            测试连接
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+          </Link>
         </div>
       )}
 
       {status?.suggestRecalibration && (
-        <div className="mt-5 rounded-lg border border-primary/40 bg-primary/5 p-4 text-sm">
-          📐 最近练测表现和当前等级有些出入，有空时可以
-          <Link href="/placement" className="text-primary underline"> 重新校准一下等级</Link>（不影响使用，成绩不显示）。
+        <div className="rounded-md border border-primary/40 bg-primary-container/20 p-gutter-md text-body-md text-muted-foreground">
+          最近练测表现与当前等级略有出入，
+          <Link href="/placement" className="text-primary underline"> 可以重新校准</Link>（不影响使用，成绩不显示）。
         </div>
       )}
 
-      {showSkeleton && (
-        <div className="mt-5 grid gap-3">
-          <div className="skeleton h-28 w-full" />
-          <div className="grid grid-cols-2 gap-3">
-            <div className="skeleton h-16 w-full" />
-            <div className="skeleton h-16 w-full" />
+      {status === null ? (
+        <div className="grid gap-gutter-md">
+          <div className="skeleton h-56 w-full" />
+          <div className="grid gap-gutter-md sm:grid-cols-2">
+            <div className="skeleton h-28 w-full" />
+            <div className="skeleton h-28 w-full" />
           </div>
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="skeleton h-16 w-full" />
-          ))}
         </div>
-      )}
-
-      {status && (
+      ) : (
         <>
-          <Card className="shadow-card mt-5">
-            <CardTitle>当前等级（圆点 = 带内进度，离下一级越满升带越近）</CardTitle>
-            <div className="grid grid-cols-5 gap-2">
-              {Object.entries(status.bands).map(([skill, cefr]) => (
-                <div key={skill} className="rounded-lg border border-border bg-muted p-3 text-center">
-                  <div className="text-xs text-muted-foreground">{SKILL_ZH[skill]}</div>
-                  <div className="text-[20px] font-bold text-primary">{cefr}</div>
-                  <ProgressDots p={status.progress?.[skill] ?? 0} />
+          {/* Metro Bento Row 1：8 列五维等级 + 4 列行动栈 */}
+          <section aria-label="等级与今日行动" className="grid grid-cols-1 gap-gutter-md lg:grid-cols-12">
+            <article className="flex flex-col justify-between gap-gutter-lg rounded-lg border border-outline-variant bg-card p-gutter-lg lg:col-span-8">
+              <header className="flex flex-wrap items-start justify-between gap-gutter-sm">
+                <div className="flex flex-col gap-gutter-xs">
+                  <h2 className="font-display text-title-lg text-foreground">当前 CEFR 等级</h2>
+                  <p className="text-body-sm text-muted-foreground">
+                    圆点表示带内进度 —— 填满 5 点即可升入下一等级
+                  </p>
                 </div>
-              ))}
-            </div>
-          </Card>
-
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Card className="shadow-card flex items-center justify-between">
-              <div>
-                <div className="text-sm font-semibold">今日复习</div>
-                <div className="mt-0.5 text-[12px] text-muted-foreground">
-                  词汇 {status.dueVocab} · 语法 {status.dueGrammar}
-                </div>
-              </div>
-              <Link href="/basic" className="rounded-lg bg-primary px-3.5 py-2 text-[13px] font-semibold text-primary-foreground">
-                开始 →
-              </Link>
-            </Card>
-            {status.lastSession && status.lastSession.module === 'coach' ? (
-              <Card className="shadow-card flex items-center justify-between">
-                <div className="min-w-0 pr-2">
-                  <div className="text-sm font-semibold">继续练习</div>
-                  <div className="mt-0.5 truncate text-[12px] text-muted-foreground">
-                    上次：{status.lastSession.title || '教练对话'}
+                <span className="rounded-full bg-surface-high px-3 py-1 font-mono text-mono-sm text-muted-foreground">
+                  5-Skill Profile
+                </span>
+              </header>
+              <div className="grid grid-cols-2 gap-gutter-sm sm:grid-cols-5">
+                {SKILLS.map((s) => (
+                  <div
+                    key={s.key}
+                    className="flex cursor-default flex-col items-center justify-between gap-gutter-sm rounded-md border border-outline-variant bg-surface p-gutter-md text-center transition-colors duration-[120ms] hover:border-primary hover:bg-surface-high"
+                  >
+                    <span className="material-symbols-outlined text-title-lg text-muted-foreground" aria-hidden="true">{s.icon}</span>
+                    <h3 className="font-label text-label-md text-muted-foreground">{s.zh}</h3>
+                    <p className="font-display text-headline-md text-primary tabular-nums">
+                      {status.bands[s.key] ?? '-'}
+                    </p>
+                    <ProgressDots
+                      value={status.progress?.[s.key] ?? 0}
+                      label={`${s.zh}带内进度`}
+                    />
                   </div>
-                </div>
-                <Link
-                  href={`/coach?resume=${status.lastSession.id}`}
-                  className="shrink-0 rounded-lg border border-border px-3.5 py-2 text-[13px] font-medium"
-                >
-                  进入 →
-                </Link>
-              </Card>
-            ) : (
-              <Card className="shadow-card flex items-center justify-between">
-                <div>
-                  <div className="text-sm font-semibold">开始对话</div>
-                  <div className="mt-0.5 text-[12px] text-muted-foreground">场景自选，按等级对话</div>
-                </div>
-                <Link href="/coach" className="shrink-0 rounded-lg border border-border px-3.5 py-2 text-[13px] font-medium">
-                  进入 →
-                </Link>
-              </Card>
-            )}
-          </div>
+                ))}
+              </div>
+            </article>
 
-          <div className="mt-3 text-xs text-muted-foreground">
-            学习中 {status.learningWords} · 已掌握 {status.masteredWords}
-            {!status.placed && (
-              <Link href="/placement" className="ml-2 text-warn underline">未定级 → 先做定级测试</Link>
-            )}
-          </div>
+            <div className="flex flex-col gap-gutter-md lg:col-span-4">
+              <article className="flex flex-1 flex-col justify-between gap-gutter-md rounded-lg border border-primary/40 bg-card p-gutter-lg">
+                <header className="flex items-start justify-between gap-gutter-sm">
+                  <div className="flex flex-col gap-gutter-xs">
+                    <h2 className="font-display text-title-lg text-foreground">今日复习</h2>
+                    <p className="font-mono text-mono-sm text-muted-foreground tabular-nums">
+                      词汇 {status.dueVocab} · 语法 {status.dueGrammar}
+                    </p>
+                  </div>
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-secondary-container text-on-secondary-container">
+                    <span className="material-symbols-outlined text-title-lg" aria-hidden="true">style</span>
+                  </span>
+                </header>
+                <footer className="flex items-center justify-between gap-gutter-sm">
+                  <span className="text-body-sm text-muted-foreground">FSRS 间隔队列</span>
+                  <Link href="/basic" className="inline-flex items-center gap-gutter-xs rounded-full bg-primary px-5 py-2.5 font-label text-label-lg text-on-primary transition-colors hover:bg-primary-container hover:text-on-primary-container">
+                    开始
+                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+                  </Link>
+                </footer>
+              </article>
+
+              <article className="flex flex-1 flex-col justify-between gap-gutter-md rounded-lg border border-outline-variant bg-card p-gutter-lg">
+                <header className="flex items-start justify-between gap-gutter-sm">
+                  <div className="flex min-w-0 flex-col gap-gutter-xs">
+                    <h2 className="font-display text-title-lg text-foreground">
+                      {status.lastSession?.module === 'coach' ? '继续练习' : '开始对话'}
+                    </h2>
+                    <p className="truncate text-body-sm text-muted-foreground">
+                      {status.lastSession?.module === 'coach'
+                        ? `上次：${status.lastSession.title || '教练对话'}`
+                        : '场景自选，按等级匹配对话'}
+                    </p>
+                  </div>
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-high text-primary">
+                    <span className="material-symbols-outlined text-title-lg" aria-hidden="true">chat_bubble</span>
+                  </span>
+                </header>
+                <footer className="flex items-center justify-between gap-gutter-sm">
+                  <span className="text-body-sm text-muted-foreground">AI 教练待命</span>
+                  <Link
+                    href={status.lastSession?.module === 'coach' ? `/coach?resume=${status.lastSession.id}` : '/coach'}
+                    className="inline-flex items-center gap-gutter-xs rounded-full border border-outline-variant bg-surface-high px-5 py-2.5 font-label text-label-lg text-foreground transition-colors hover:bg-surface-highest"
+                  >
+                    进入
+                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+                  </Link>
+                </footer>
+              </article>
+            </div>
+          </section>
+
+          {/* Metro Bento Row 2：2×2 学习模块 */}
+          <section aria-label="学习模块" className="grid grid-cols-1 gap-gutter-lg md:grid-cols-2">
+            {MODULES.map((m) => (
+              <Link
+                key={m.href}
+                href={m.href}
+                className={cn(
+                  'group flex flex-col justify-between gap-gutter-lg rounded-lg border border-outline-variant bg-surface-low p-gutter-xl transition-colors duration-[120ms] hover:border-primary hover:bg-surface-high',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                )}
+              >
+                <header className="flex items-center justify-between gap-gutter-sm">
+                  <div className="flex flex-col gap-gutter-xs">
+                    <span className={cn('font-label text-label-md', m.warn ? 'text-warn' : 'text-primary')}>{m.tag}</span>
+                    <h2 className="font-display text-headline-md text-foreground">{m.title}</h2>
+                  </div>
+                  <span className="material-symbols-outlined text-title-lg text-outline transition-colors group-hover:text-primary" aria-hidden="true">arrow_forward</span>
+                </header>
+                <p className="max-w-prose text-pretty text-body-sm text-muted-foreground">{m.desc}</p>
+              </Link>
+            ))}
+          </section>
         </>
       )}
-
-      <div className="mt-5 grid gap-3">
-        {[
-          { href: '/placement', title: '定级测试', desc: '8 题自适应，测出五维等级（必做第一步）' },
-          { href: '/coach', title: 'Coach 教练对话', desc: '按等级场景对话 + 轻纠错，语音可选' },
-          { href: '/article', title: 'Article 分级文章', desc: 'RSS 热点做 topic 信号，按等级生成 + 生词 + 理解题' },
-          { href: '/basic', title: 'Basic 词法复习', desc: 'FSRS 复习词汇 + 弱项语法作死练-测' },
-        ].map((m) => (
-          <Link
-            key={m.href}
-            href={m.href}
-            className="block rounded-lg border border-border bg-card p-4 transition hover:border-primary/50"
-          >
-            <div className="font-semibold">{m.title} →</div>
-            <div className="mt-1 text-[13px] text-muted-foreground">{m.desc}</div>
-          </Link>
-        ))}
-      </div>
-    </main>
+    </PageShell>
   );
 }
